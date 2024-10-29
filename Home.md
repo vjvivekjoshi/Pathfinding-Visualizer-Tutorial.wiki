@@ -1,7 +1,9 @@
 // location.h
+
 #pragma once
 #include <string>
 
+// Base Location class
 class Location {
 public:
     Location() = default;
@@ -10,40 +12,41 @@ public:
     // Factory method to create an instance based on input format
     static Location* create(const std::string& lat, const std::string& lon);
 
-    // Calls the convert function implemented by derived classes
-    void performConversion() { convert(); }
-
 protected:
-    // Abstract convert method to be implemented by derived classes
+    enum LocationType {
+        DegreeDecimal = 1,
+        DMS = 2
+    };
+
+    // Pure virtual function to perform conversion
     virtual void convert() = 0;
 
-    // Static function to check if the input is in DMS format by looking for "°" symbol
-    static bool isDMSFormat(const std::string& coordinate);
+    // Function to check the input format (static as it’s used before instantiation)
+    static LocationType checkInputFormat(const std::string& lat, const std::string& lon);
 };
 
+// Derived class for Decimal Degrees format
 class LocationDD : public Location {
 public:
     LocationDD(const std::string& lat, const std::string& lon);
-
 protected:
     void convert() override;
-
 private:
     std::string latitude, longitude;
     std::string decimalToDMS(double decimal, const std::string& positive, const std::string& negative);
 };
 
+// Derived class for DMS format
 class LocationDMS : public Location {
 public:
     LocationDMS(const std::string& lat, const std::string& lon);
-
 protected:
     void convert() override;
-
 private:
     std::string latitude, longitude;
     double dmsToDecimal(const std::string& dms);
 }; // location.cpp
+
 #include "location.h"
 #include <iostream>
 #include <regex>
@@ -51,22 +54,26 @@ private:
 
 // Factory method to create an instance based on input format
 Location* Location::create(const std::string& lat, const std::string& lon) {
-    if (isDMSFormat(lat) && isDMSFormat(lon)) {
-        return new LocationDMS(lat, lon);
-    } else {
+    LocationType type = checkInputFormat(lat, lon);
+    if (type == DegreeDecimal) {
         return new LocationDD(lat, lon);
+    } else {
+        return new LocationDMS(lat, lon);
     }
 }
 
-// Static function to check if the input is in DMS format by looking for "°" symbol
-bool Location::isDMSFormat(const std::string& coordinate) {
-    return coordinate.find("°") != std::string::npos;
+// Check if input format is DMS or Decimal Degrees
+Location::LocationType Location::checkInputFormat(const std::string& lat, const std::string& lon) {
+    if (lat.find("°") != std::string::npos && lon.find("°") != std::string::npos) {
+        return DMS;
+    }
+    return DegreeDecimal;
 }
 
 // LocationDD constructor
 LocationDD::LocationDD(const std::string& lat, const std::string& lon) : latitude(lat), longitude(lon) {}
 
-// Convert DD to DMS
+// Convert Decimal Degrees to DMS
 void LocationDD::convert() {
     std::cout << "Converting Decimal Degrees to DMS..." << std::endl;
     std::string latDMS = decimalToDMS(std::stod(latitude), "N", "S");
@@ -91,7 +98,7 @@ std::string LocationDD::decimalToDMS(double decimal, const std::string& positive
 // LocationDMS constructor
 LocationDMS::LocationDMS(const std::string& lat, const std::string& lon) : latitude(lat), longitude(lon) {}
 
-// Convert DMS to DD
+// Convert DMS to Decimal Degrees
 void LocationDMS::convert() {
     std::cout << "Converting DMS to Decimal Degrees..." << std::endl;
     double latDecimal = dmsToDecimal(latitude);
@@ -110,10 +117,9 @@ double LocationDMS::dmsToDecimal(const std::string& dms) {
     double minutes = std::stod(dms.substr(degPos + 1, minPos - degPos - 1));
     double seconds = std::stod(dms.substr(minPos + 1, secPos - minPos - 1));
 
-    // Determine if the direction is negative
+    // Make the direction negative if necessary
     if (dms.find("S") != std::string::npos || dms.find("W") != std::string::npos) {
         degrees = -degrees;
     }
     return degrees + (minutes / 60.0) + (seconds / 3600.0);
 }
-
